@@ -1,0 +1,128 @@
+# Test Design
+
+## 1. Business rules (the specification our expected results are based on)
+
+| ID | Rule |
+|----|------|
+| V1 | A student ID is exactly 8 ASCII digits and does not start with 0. |
+| V2 | A course code is exactly 3 uppercase letters followed by 3 digits (e.g. `SWE431`). |
+| V3 | Malformed IDs/codes passed to `enroll` or `withdraw` throw `InvalidStudentIdException` / `InvalidCourseCodeException`. |
+| E1 | Only active students may enroll. |
+| E2 | A student must have completed **all** prerequisites of the course. |
+| E3 | A student may be enrolled in at most **6** courses at once (waitlist places do not count). |
+| E4 | Eligibility checks are applied in the order E1 → E2 → E3. |
+| C1 | Course capacity is at least 1; waitlist capacity is at least 0. |
+| C2 | A course is full when enrolled count = capacity. |
+| C3 | A student who is already enrolled or waitlisted in a course gets `REJECTED_DUPLICATE`. |
+| W1 | An enrolled student who withdraws frees one seat. |
+| W2 | A waitlisted student who withdraws is removed from the waitlist; nobody is promoted. |
+| W3 | Withdrawing from a course the student is not in throws `NotEnrolledException`. |
+| L1 | If the course is full, an eligible student is added to the end of the waitlist (FIFO). |
+| L2 | If the waitlist is also full, the result is `REJECTED_WAITLIST_FULL`. |
+| L3 | When a seat is freed, the first **eligible** waitlisted student is promoted; ineligible students are skipped and keep their place. |
+
+## 2. Equivalence classes and boundary values
+
+### Member 1 – Student ID
+| Class | Example | Expected |
+|-------|---------|----------|
+| Valid, lower boundary | `10000000` | valid |
+| Valid, upper boundary | `99999999` | valid |
+| Length 7 (boundary − 1) | `1234567` | invalid |
+| Length 9 (boundary + 1) | `123456789` | invalid |
+| Leading zero | `01234567` | invalid |
+| Non-digit character | `1234567a` | invalid |
+| Whitespace | `" 1234567"` | invalid |
+| null / empty | `null`, `""` | invalid |
+
+### Member 2 – Course limit (MAX = 6)
+| Courses already enrolled | Expected |
+|---|---|
+| 0 | ELIGIBLE |
+| 5 (boundary − 1) | ELIGIBLE |
+| 6 (boundary) | COURSE_LIMIT_REACHED |
+
+### Member 3 – Capacity (capacity = 2)
+| Already enrolled | Expected for next student |
+|---|---|
+| 1 (capacity − 1) | ENROLLED |
+| 2 (= capacity) | WAITLISTED |
+
+_TODO members 4 and 5: add your own equivalence / boundary tables here._
+
+## 3. Enrollment decision table
+
+Target course: capacity 1, waitlist capacity 1, prerequisite `SWE201`.
+Implemented in `Member2_EligibilityTest.enrollmentDecisionTable`.
+
+| Condition / Action | R1 | R2 | R3 | R4 | R5 | R6 |
+|---|---|---|---|---|---|---|
+| C1 Student active | F | T | T | T | T | T |
+| C2 Prerequisites completed | – | F | T | T | T | T |
+| C3 Enrolled courses < 6 | – | – | F | T | T | T |
+| C4 Seat available | – | – | – | T | F | F |
+| C5 Waitlist space | – | – | – | – | T | F |
+| **REJECTED_NOT_ELIGIBLE** | X | X | X | | | |
+| **ENROLLED** | | | | X | | |
+| **WAITLISTED** | | | | | X | |
+| **REJECTED_WAITLIST_FULL** | | | | | | X |
+
+"–" = don't care. In the test, don't-care conditions are set to their "favourable" value so that
+the rule really tests the condition that decides the outcome.
+
+## 4. Control-flow graph – `RegistrationService.enroll()`
+
+```
+            (1) start
+             |
+        [D1] ID valid? ---- F ----> (T1) throw InvalidStudentIdException
+             | T
+        [D2] code valid? -- F ----> (T2) throw InvalidCourseCodeException
+             | T
+            (3) look up student & course
+             |
+        [D3] already in course? -- T --> (R1) return REJECTED_DUPLICATE
+             | F
+        [D4] not eligible? ------- T --> (R2) return REJECTED_NOT_ELIGIBLE
+             | F
+        [D5] seat free? ---------- T --> (R3) add to enrolled, return ENROLLED
+             | F
+        [D6] waitlist space? ----- T --> (R4) add to waitlist, return WAITLISTED
+             | F
+            (R5) return REJECTED_WAITLIST_FULL
+             |
+           (exit)  <- all T/R nodes also lead here
+```
+
+**Cyclomatic complexity:** V(G) = number of decisions + 1 = 6 + 1 = **7** → 7 independent basis paths.
+
+| Path | Route | Feasible? | Test |
+|------|-------|-----------|------|
+| P1 | D1=F → T1 | yes | _TODO: e.g. enroll("1234567", "SWE431") throws_ |
+| P2 | D1=T, D2=F → T2 | yes | _TODO: e.g. enroll("20230001", "swe431") throws_ |
+| P3 | D1..D2=T, D3=T → R1 | yes | `Member3.enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` |
+| P4 | …, D3=F, D4=T → R2 | yes | `Member2.enrollmentDecisionTable` [R1, R2, R3] |
+| P5 | …, D4=F, D5=T → R3 | yes | `Member2.enrollmentDecisionTable` [R4], `Member3.lastFreeSeatIsGivenToStudent` |
+| P6 | …, D5=F, D6=T → R4 | yes | `Member2.enrollmentDecisionTable` [R5], `Member3.studentIsWaitlistedWhenCourseIsExactlyFull` |
+| P7 | …, D6=F → R5 | yes | `Member2.enrollmentDecisionTable` [R6] |
+
+Note: the lookups in node (3) can also throw `EntityNotFoundException` (well-formed but unknown ID).
+This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll()` itself.
+
+## 5. Test inventory (fill in before submission)
+
+| Member | Test method | Technique | Rule(s) |
+|---|---|---|---|
+| 1 | `validStudentIdsAreAccepted` | parameterized, boundary | V1 |
+| 1 | `invalidStudentIdsAreRejected` | parameterized, boundary, invalid | V1 |
+| 1 | `courseCodeFormat` | parameterized, equivalence classes | V2 |
+| 1 | `creatingStudentWithInvalidIdThrows` | exception | V1 |
+| 2 | `enrollmentDecisionTable` | decision table | E1–E3, C2, L1, L2 |
+| 2 | `courseLimitBoundary` | boundary | E3 |
+| 3 | `lastFreeSeatIsGivenToStudent` | boundary | C2 |
+| 3 | `studentIsWaitlistedWhenCourseIsExactlyFull` | boundary, **regression** | C2, L1 |
+| 3 | `enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` | invalid input, state check | C3 |
+| 4 | `withdrawingEnrolledStudentFreesTheSeat` | state check | W1 |
+| 4 | `withdrawingWhenNotEnrolledThrows` | exception assertion | W3 |
+| 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
+| 5 | `ineligibleWaitlistedStudentIsSkipped` | state check | L3, E1 |
