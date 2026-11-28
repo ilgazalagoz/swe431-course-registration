@@ -79,7 +79,7 @@ public class Course {
 
     /** A course is full when the number of enrolled students has reached its capacity. */
     public boolean isFull() {
-        return enrolled.size() >= capacity;
+        return enrolled.size() > capacity;
     }
 
     public boolean isWaitlistFull() {
