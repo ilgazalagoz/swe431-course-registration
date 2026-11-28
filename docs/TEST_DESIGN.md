@@ -121,7 +121,10 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 2 | `courseLimitBoundary` | boundary | E3 |
 | 3 | `lastFreeSeatIsGivenToStudent` | boundary | C2 |
 | 3 | `studentIsWaitlistedWhenCourseIsExactlyFull` | boundary, **regression** | C2, L1 |
-| 3 | `enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` | invalid input, state check | C3 |
+| 3 | `enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` | equivalence class (enrolled), state check | C3 |
+| 3 | `waitlistedStudentEnrollingAgainIsRejectedAndWaitlistUnchanged` | equivalence class (waitlisted), state check | C3 |
+| 3 | `courseWithMinimumCapacityAcceptsExactlyOneStudent` | boundary (capacity = 1) | C1, C2 |
+| 3 | `courseWithZeroCapacityIsRejected` | boundary (capacity = 0), exception | C1 |
 | 4 | `withdrawingEnrolledStudentFreesTheSeat` | state check | W1 |
 | 4 | `withdrawingWhenNotEnrolledThrows` | exception assertion | W3 |
 | 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
