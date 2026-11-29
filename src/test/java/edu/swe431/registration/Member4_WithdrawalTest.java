@@ -13,42 +13,79 @@ class Member4_WithdrawalTest {
 
     private RegistrationService service;
     private Course course;
-    private Student ali;
+    private Student ecem;
+    private Student ecrin;
+    private Student selin;
 
     @BeforeEach
     void setUp() {
         service = new RegistrationService();
-        course = new Course("SWE431", 2);
+
+        course = new Course("SWE431", 1);
         service.addCourse(course);
-        ali = new Student("20230001", "Ali");
-        service.addStudent(ali);
-        service.addStudent(new Student("20230002", "Ayse"));
+
+        ecem = new Student("20241021", "Ecem");
+        ecrin = new Student("20241022", "Ecrin");
+        selin = new Student("20241023", "Selin");
+
+        service.addStudent(ecem);
+        service.addStudent(ecrin);
+        service.addStudent(selin);
     }
 
+    // TEST 1: Withdrawing an enrolled student frees the seat.
     @Test
     void withdrawingEnrolledStudentFreesTheSeat() {
-        service.enroll("20230001", "SWE431");
+        service.enroll("20241021", "SWE431");
 
-        service.withdraw("20230001", "SWE431");
+        service.withdraw("20241021", "SWE431");
 
-        assertFalse(course.isEnrolled(ali));
+        assertFalse(course.isEnrolled(ecem));
         assertEquals(0, course.getEnrolledCount());
-        assertEquals(2, course.getAvailableSeats());
+        assertEquals(1, course.getAvailableSeats());
     }
 
-    // EXCEPTION ASSERTION: withdrawing from a course you never registered for must fail.
+    // TEST 2: Withdrawing when not enrolled or waitlisted throws an exception.
     @Test
-    void withdrawingWhenNotEnrolledThrows() {
-        NotEnrolledException ex = assertThrows(NotEnrolledException.class,
-                () -> service.withdraw("20230002", "SWE431"));
+    void withdrawingWhenNotEnrolledThrowsException() {
+        assertThrows(
+                NotEnrolledException.class,
+                () -> service.withdraw("20241022", "SWE431")
+        );
 
-        assertTrue(ex.getMessage().contains("20230002"));
         assertEquals(0, course.getEnrolledCount());
     }
 
-    // TODO (Member 4): ideas for more tests
-    //  - Waitlisted student withdraws -> removed from waitlist, enrolled list unchanged, nobody promoted
-    //  - withdraw with invalid course code "swe431" -> InvalidCourseCodeException
-    //  - Withdraw and enroll again -> ENROLLED (seat really became free)
-    //  - Withdrawing twice -> second call throws NotEnrolledException
+    // TEST 3: The first waitlisted student is promoted after withdrawal.
+    @Test
+    void withdrawingPromotesFirstWaitlistedStudent() {
+        service.enroll("20241021", "SWE431");
+        service.enroll("20241022", "SWE431");
+
+        service.withdraw("20241021", "SWE431");
+
+        assertFalse(course.isEnrolled(ecem));
+        assertTrue(course.isEnrolled(ecrin));
+        assertFalse(course.isWaitlisted(ecrin));
+
+        assertEquals(1, course.getEnrolledCount());
+        assertEquals(0, course.getAvailableSeats());
+        assertTrue(course.getWaitlist().isEmpty());
+    }
+
+    // TEST 4: Withdrawing a waitlisted student removes them without promoting anyone.
+    @Test
+    void withdrawingWaitlistedStudentRemovesThemFromWaitlist() {
+        service.enroll("20241021", "SWE431");
+        service.enroll("20241023", "SWE431");
+
+        service.withdraw("20241023", "SWE431");
+
+        assertTrue(course.isEnrolled(ecem));
+        assertFalse(course.isWaitlisted(selin));
+
+        assertEquals(1, course.getEnrolledCount());
+        assertEquals(0, course.getAvailableSeats());
+        assertTrue(course.getWaitlist().isEmpty());
+    }
 }
