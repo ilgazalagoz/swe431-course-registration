@@ -56,7 +56,6 @@
 | Student not enrolled / not waitlisted | throws `NotEnrolledException` | State unchanged (`enrolledCount = 0`) — W3 |
 | Enrolled student withdraws with waitlisted students | `Optional.of(firstEligible)` | FIFO promotion; inactive waitlist head skipped & keeps place — W1, L3 |
 
-_TODO members 4 and 5: add your own equivalence / boundary tables here._
 
 ## 3. Enrollment decision table
 
