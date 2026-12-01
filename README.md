@@ -48,5 +48,5 @@ docs/
 | 1 | | Student ID and course code validation |
 | 2 | | Enrollment eligibility and prerequisites |
 | 3 | Mehmet Ali Öztürk | Course capacity and duplicate enrollment |
-| 4 | | Course withdrawal |
-| 5 | | Waitlist and promotion |
+| 4 | Ecem Ayşe Çinar | Course withdrawal |
+| 5 | Youssef Sidky | Waitlist and promotion |
