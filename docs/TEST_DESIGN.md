@@ -48,6 +48,14 @@
 | 1 (capacity − 1) | ENROLLED |
 | 2 (= capacity) | WAITLISTED |
 
+### Member 4 – Withdrawal (capacity = 1)
+| Scenario / State | Expected promotion | Expected state / Rule |
+|---|---|---|
+| Enrolled student withdraws (empty waitlist) | `Optional.empty()` | Seat freed (`enrolledCount = 0`, `availableSeats = 1`) — W1 |
+| Waitlisted student withdraws | `Optional.empty()` | Removed from waitlist; enrolled student keeps seat — W2 |
+| Student not enrolled / not waitlisted | throws `NotEnrolledException` | State unchanged (`enrolledCount = 0`) — W3 |
+| Enrolled student withdraws with waitlisted students | `Optional.of(firstEligible)` | FIFO promotion; inactive waitlist head skipped & keeps place — W1, L3 |
+
 _TODO members 4 and 5: add your own equivalence / boundary tables here._
 
 ## 3. Enrollment decision table
@@ -109,7 +117,7 @@ the rule really tests the condition that decides the outcome.
 Note: the lookups in node (3) can also throw `EntityNotFoundException` (well-formed but unknown ID).
 This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll()` itself.
 
-## 5. Test inventory (fill in before submission)
+## 5. Test inventory
 
 | Member | Test method | Technique | Rule(s) |
 |---|---|---|---|
@@ -125,7 +133,11 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 3 | `waitlistedStudentEnrollingAgainIsRejectedAndWaitlistUnchanged` | equivalence class (waitlisted), state check | C3 |
 | 3 | `courseWithMinimumCapacityAcceptsExactlyOneStudent` | boundary (capacity = 1) | C1, C2 |
 | 3 | `courseWithZeroCapacityIsRejected` | boundary (capacity = 0), exception | C1 |
-| 4 | `withdrawingEnrolledStudentFreesTheSeat` | state check | W1 |
-| 4 | `withdrawingWhenNotEnrolledThrows` | exception assertion | W3 |
+| 4 | `withdrawingEnrolledStudentFreesTheSeat` | equivalence class (enrolled), state check | W1 |
+| 4 | `withdrawingWhenNotEnrolledThrowsException` | exception assertion, invalid | W3 |
+| 4 | `withdrawingPromotesWaitlistedStudent` | state check | W1, L3 |
+| 4 | `withdrawingWaitlistedStudentRemovesThemFromWaitlist` | equivalence class (waitlisted), state check | W2 |
+| 4 | `onlyFirstWaitlistedStudentIsPromoted` | boundary (waitlist size = 2, 1 seat freed) | W1, L3 |
+| 4 | `ineligibleWaitlistHeadIsSkippedAndKeepsItsPlace` | boundary (inactive waitlist head), state check | W1, L3, E1 |
 | 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
 | 5 | `ineligibleWaitlistedStudentIsSkipped` | state check | L3, E1 |
