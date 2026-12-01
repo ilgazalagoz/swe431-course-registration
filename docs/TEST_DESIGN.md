@@ -42,6 +42,11 @@
 | 5 (boundary − 1) | ELIGIBLE |
 | 6 (boundary) | COURSE_LIMIT_REACHED |
 
+### Member 2 – Prerequisites and eligibility
+| Scenario | Expected |
+|---|---|
+| Course has 2 prerequisites, student completed only 1 | MISSING_PREREQUISITE |
+| Student is inactive and has missing prerequisites | INACTIVE_STUDENT |
 ### Member 3 – Capacity (capacity = 2)
 | Already enrolled | Expected for next student |
 |---|---|
@@ -126,6 +131,8 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 1 | `creatingStudentWithInvalidIdThrows` | exception | V1 |
 | 2 | `enrollmentDecisionTable` | decision table | E1–E3, C2, L1, L2 |
 | 2 | `courseLimitBoundary` | boundary | E3 |
+| 2 | `multiplePrerequisitesRequireAllToBeCompleted` | equivalence class | E2 |
+| 2 | `inactiveStudentIsRejectedBeforePrerequisiteCheck` | rule ordering | E1, E2, E4 |
 | 3 | `lastFreeSeatIsGivenToStudent` | boundary | C2 |
 | 3 | `studentIsWaitlistedWhenCourseIsExactlyFull` | boundary, **regression** | C2, L1 |
 | 3 | `enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` | equivalence class (enrolled), state check | C3 |
