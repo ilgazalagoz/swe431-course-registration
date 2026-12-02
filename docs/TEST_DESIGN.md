@@ -61,6 +61,14 @@
 | Student not enrolled / not waitlisted | throws `NotEnrolledException` | State unchanged (`enrolledCount = 0`) — W3 |
 | Enrolled student withdraws with waitlisted students | `Optional.of(firstEligible)` | FIFO promotion; inactive waitlist head skipped & keeps place — W1, L3 |
 
+### Member 5 – Waitlist and promotion (capacity = 1, waitlist capacity = 3)
+| Scenario / State | Expected result | Expected state / Rule |
+|---|---|---|
+| Enrolled student withdraws, 2 eligible students waiting | `Optional.of(first in line)` | First is enrolled; second stays on the waitlist — L3 |
+| Enrolled student withdraws, first in line is inactive | `Optional.of(second in line)` | Inactive student is skipped and keeps their place — L3, E1 |
+| New request when 3 students are waiting (waitlist boundary) | `REJECTED_WAITLIST_FULL` | Waitlist size stays 3; new student is not added to the course — L2 |
+| Enrolled student withdraws, 0 students waiting (waitlist boundary) | `Optional.empty()` | Withdrawn student is no longer enrolled; `availableSeats = 1` — W1 |
+
 
 ## 3. Enrollment decision table
 
@@ -116,7 +124,7 @@ the rule really tests the condition that decides the outcome.
 | P4 | …, D3=F, D4=T → R2 | yes | `Member2.enrollmentDecisionTable` [R1, R2, R3] |
 | P5 | …, D4=F, D5=T → R3 | yes | `Member2.enrollmentDecisionTable` [R4], `Member3.lastFreeSeatIsGivenToStudent` |
 | P6 | …, D5=F, D6=T → R4 | yes | `Member2.enrollmentDecisionTable` [R5], `Member3.studentIsWaitlistedWhenCourseIsExactlyFull` |
-| P7 | …, D6=F → R5 | yes | `Member2.enrollmentDecisionTable` [R6] |
+| P7 | …, D6=F → R5 | yes | `Member2.enrollmentDecisionTable` [R6], `Member5.requestWhenWaitlistIsFullIsRejected` |
 
 Note: the lookups in node (3) can also throw `EntityNotFoundException` (well-formed but unknown ID).
 This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll()` itself.
@@ -147,3 +155,5 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 4 | `ineligibleWaitlistHeadIsSkippedAndKeepsItsPlace` | boundary (inactive waitlist head), state check | W1, L3, E1 |
 | 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
 | 5 | `ineligibleWaitlistedStudentIsSkipped` | state check | L3, E1 |
+| 5 | `requestWhenWaitlistIsFullIsRejected` | boundary (waitlist size = 3), state check | L2 |
+| 5 | `withdrawalWithEmptyWaitlistLeavesSeatFree` | boundary (waitlist size = 0), state check | W1 |

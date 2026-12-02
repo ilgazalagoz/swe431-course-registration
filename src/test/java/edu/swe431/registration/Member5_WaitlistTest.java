@@ -55,9 +55,26 @@ class Member5_WaitlistTest {
         assertTrue(course.isWaitlisted(service.getStudent("20230002")), "skipped student keeps place");
     }
 
-    // TODO (Member 5): ideas for more tests
-    //  - Waitlist full (3 waiting) -> 4th request returns REJECTED_WAITLIST_FULL, size stays 3
-    //  - Withdrawal with empty waitlist -> Optional.empty(), seat stays free
-    //  - Nobody on the waitlist eligible -> Optional.empty(), waitlist unchanged
-    //  - FIFO order kept: three students waitlisted, check getWaitlist() order
+    @Test
+    void requestWhenWaitlistIsFullIsRejected() {
+        service.enroll("20230002", "SWE431");
+        service.enroll("20230003", "SWE431");
+        service.enroll("20230004", "SWE431");   // waitlist is now at its capacity of 3
+        service.addStudent(new Student("20230005", "Student 20230005"));
+
+        EnrollmentResult result = service.enroll("20230005", "SWE431");
+
+        assertEquals(EnrollmentResult.REJECTED_WAITLIST_FULL, result);
+        assertEquals(3, course.getWaitlist().size());
+        assertFalse(course.hasStudent(service.getStudent("20230005")));
+    }
+
+    @Test
+    void withdrawalWithEmptyWaitlistLeavesSeatFree() {
+        Optional<Student> promoted = service.withdraw("20230001", "SWE431");
+
+        assertTrue(promoted.isEmpty());
+        assertFalse(course.isEnrolled(service.getStudent("20230001")));
+        assertEquals(1, course.getAvailableSeats());
+    }
 }
