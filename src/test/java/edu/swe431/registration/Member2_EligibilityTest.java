@@ -17,11 +17,18 @@ class Member2_EligibilityTest {
     private static final String TARGET = "SWE431";
     private static final String PREREQ = "SWE201";
 
-    private EnrollmentResult runRule(boolean active, boolean prereqDone, int coursesAlreadyTaken,
-                                     boolean seatAvailable, boolean waitlistSpace) {
+    private RegistrationService createRuleService(
+            boolean active,
+            boolean prereqDone,
+            int coursesAlreadyTaken,
+            boolean seatAvailable,
+            boolean waitlistSpace) {
+
         RegistrationService service = new RegistrationService();
-        Student student = new Student(STUDENT, "Test Student", true,
+
+        Student student = new Student(STUDENT, "Test Student", active,
                 prereqDone ? Set.of(PREREQ) : Set.of());
+
         service.addStudent(student);
         service.addCourse(new Course(TARGET, 1, 1, Set.of(PREREQ)));
 
@@ -39,8 +46,7 @@ class Member2_EligibilityTest {
             fillWithOtherStudent(service, "20239002");
         }
 
-        student.setActive(active);
-        return service.enroll(STUDENT, TARGET);
+        return service;
     }
 
     private void fillWithOtherStudent(RegistrationService service, String id) {
@@ -60,13 +66,52 @@ class Member2_EligibilityTest {
     })
     void enrollmentDecisionTable(String rule, boolean active, boolean prereq, int taken,
                                  boolean seat, boolean waitlist, EnrollmentResult expected) {
-        assertEquals(expected, runRule(active, prereq, taken, seat, waitlist), "Rule " + rule);
+
+        RegistrationService service =
+                createRuleService(active, prereq, taken, seat, waitlist);
+
+        Student student = service.getStudent(STUDENT);
+        Course target = service.getCourse(TARGET);
+
+        int enrolledBefore = service.getEnrolledCourseCount(student);
+        int availableSeatsBefore = target.getAvailableSeats();
+        int waitlistBefore = target.getWaitlist().size();
+
+        EnrollmentResult result = service.enroll(STUDENT, TARGET);
+
+        assertEquals(expected, result, "Rule " + rule);
+
+        if (expected == EnrollmentResult.ENROLLED) {
+            assertTrue(target.isEnrolled(student));
+            assertEquals(enrolledBefore + 1,
+                    service.getEnrolledCourseCount(student));
+            assertEquals(availableSeatsBefore - 1,
+                    target.getAvailableSeats());
+
+        } else if (expected == EnrollmentResult.WAITLISTED) {
+            assertTrue(target.isWaitlisted(student));
+            assertEquals(enrolledBefore,
+                    service.getEnrolledCourseCount(student));
+            assertEquals(availableSeatsBefore,
+                    target.getAvailableSeats());
+            assertEquals(waitlistBefore + 1,
+                    target.getWaitlist().size());
+
+        } else {
+            assertFalse(target.isEnrolled(student));
+            assertFalse(target.isWaitlisted(student));
+            assertEquals(enrolledBefore,
+                    service.getEnrolledCourseCount(student));
+            assertEquals(availableSeatsBefore,
+                    target.getAvailableSeats());
+            assertEquals(waitlistBefore,
+                    target.getWaitlist().size());
+        }
     }
 
     // TEST 2: Course limit boundary
     @ParameterizedTest(name = "{0} courses taken -> {1}")
     @CsvSource({"0, ELIGIBLE", "5, ELIGIBLE", "6, COURSE_LIMIT_REACHED"})
-
     void courseLimitBoundary(int taken, Eligibility expected) {
         RegistrationService service = new RegistrationService();
         Student student = new Student(STUDENT, "Test Student");
@@ -111,5 +156,3 @@ class Member2_EligibilityTest {
                 service.checkEligibility(student, target));
     }
 }
-
-
