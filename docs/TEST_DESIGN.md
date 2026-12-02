@@ -143,7 +143,36 @@ the rule really tests the condition that decides the outcome.
 Note: the lookups in node (3) can also throw `EntityNotFoundException` (well-formed but unknown ID).
 This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll()` itself.
 
-## 5. Test inventory
+## 5. Control-flow graph – `RegistrationService.promoteFromWaitlist()`
+
+```
+            (1) start
+             |
+        [D1] course full? ------------- T --> (R1) return empty
+             | F
+   +--> [D2] another waitlisted student? -- F --> (R2) return empty
+   |         | T
+   +-- F [D3] student eligible?
+             | T
+            (R3) remove from waitlist, add to enrolled, return the student
+             |
+           (exit)  <- all R nodes lead here
+```
+
+**Cyclomatic complexity:** V(G) = number of decisions + 1 = 3 + 1 = **4** → 4 independent basis paths.
+Check: V(G) = E − N + 2 = 9 − 7 + 2 = **4** (nodes D1, D2, D3, R1, R2, R3, exit).
+
+| Path | Route | Feasible? | Test |
+|------|-------|-----------|------|
+| B1 | D1=T → R1 | only by a direct call | `Member5.noPromotionWhenCourseIsStillFull` |
+| B2 | D1=F, D2=F → R2 | yes (empty waitlist) | `Member5.withdrawalWithEmptyWaitlistLeavesSeatFree` |
+| B3 | D1=F, D2=T, D3=T → R3 | yes | `Member5.firstWaitlistedStudentIsPromotedAfterWithdrawal` |
+| B4 | D1=F, D2=T, D3=F, D2=F → R2 | yes | `Member5.nobodyIsPromotedWhenNoWaitlistedStudentIsEligible` |
+
+Note: B1 cannot happen through `withdraw()`, which removes an enrolled student (freeing a seat) before
+it calls this method. The method is package-private, so the test in the same package calls it directly.
+
+## 6. Test inventory
 
 | Member | Test method | Technique | Rule(s) |
 |---|---|---|---|
@@ -171,4 +200,6 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
 | 5 | `ineligibleWaitlistedStudentIsSkipped` | state check | L3, E1 |
 | 5 | `requestWhenWaitlistIsFullIsRejected` | boundary (waitlist size = 3), state check | L2 |
-| 5 | `withdrawalWithEmptyWaitlistLeavesSeatFree` | boundary (waitlist size = 0), state check | W1 |
+| 5 | `withdrawalWithEmptyWaitlistLeavesSeatFree` | boundary (waitlist size = 0), basis path B2, state check | W1 |
+| 5 | `noPromotionWhenCourseIsStillFull` | basis path B1, state check | C2, L3 |
+| 5 | `nobodyIsPromotedWhenNoWaitlistedStudentIsEligible` | basis path B4, state check | L3, E1 |

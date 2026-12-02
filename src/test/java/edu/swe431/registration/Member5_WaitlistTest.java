@@ -77,4 +77,30 @@ class Member5_WaitlistTest {
         assertFalse(course.isEnrolled(service.getStudent("20230001")));
         assertEquals(1, course.getAvailableSeats());
     }
+
+    // promoteFromWaitlist basis path B1: D1 = T (no free seat).
+    // withdraw() always frees a seat first, so the method is called directly.
+    @Test
+    void noPromotionWhenCourseIsStillFull() {
+        service.enroll("20230002", "SWE431");
+
+        Optional<Student> promoted = service.promoteFromWaitlist(course);
+
+        assertTrue(promoted.isEmpty());
+        assertEquals(List.of(service.getStudent("20230001")), course.getEnrolledStudents());
+        assertEquals(List.of(service.getStudent("20230002")), course.getWaitlist());
+    }
+
+    // promoteFromWaitlist basis path B4: D3 = F, then the loop ends with nobody promoted.
+    @Test
+    void nobodyIsPromotedWhenNoWaitlistedStudentIsEligible() {
+        service.enroll("20230002", "SWE431");
+        service.getStudent("20230002").setActive(false);
+
+        Optional<Student> promoted = service.withdraw("20230001", "SWE431");
+
+        assertTrue(promoted.isEmpty());
+        assertEquals(List.of(service.getStudent("20230002")), course.getWaitlist());
+        assertEquals(1, course.getAvailableSeats());
+    }
 }
