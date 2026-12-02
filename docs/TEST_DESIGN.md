@@ -32,8 +32,22 @@
 | Length 9 (boundary + 1) | `123456789` | invalid |
 | Leading zero | `01234567` | invalid |
 | Non-digit character | `1234567a` | invalid |
-| Whitespace | `" 1234567"` | invalid |
-| null / empty | `null`, `""` | invalid |
+| null | `null` | invalid |
+| Char just below `'0'` (ASCII `'/'`) | `1234567/` | invalid |
+| Char just above `'9'` (ASCII `':'`) | `1234567:` | invalid |
+
+### Member 1 – Course code
+| Class | Example | Expected |
+|-------|---------|----------|
+| Valid, lower boundary | `ABC000` | valid |
+| Valid, upper boundary | `ZZZ999` | valid |
+| null | `null` | invalid |
+| Lowercase letters | `swe431` | invalid |
+| 2 letters (boundary − 1) | `SW431` | invalid |
+| 4 letters (boundary + 1) | `SWEE431` | invalid |
+| 2 digits (boundary − 1) | `SWE43` | invalid |
+| 4 digits (boundary + 1) | `SWE4310` | invalid |
+| Letter in digit part | `SWE4A1` | invalid |
 
 ### Member 2 – Course limit (MAX = 6)
 | Courses already enrolled | Expected |
@@ -110,8 +124,8 @@ the rule really tests the condition that decides the outcome.
 
 | Path | Route | Feasible? | Test |
 |------|-------|-----------|------|
-| P1 | D1=F → T1 | yes | _TODO: e.g. enroll("1234567", "SWE431") throws_ |
-| P2 | D1=T, D2=F → T2 | yes | _TODO: e.g. enroll("20230001", "swe431") throws_ |
+| P1 | D1=F → T1 | yes | `Member1.enrollWithMalformedStudentIdThrowsAndChangesNoState` |
+| P2 | D1=T, D2=F → T2 | yes | `Member1.enrollWithMalformedCourseCodeThrowsAndChangesNoState` |
 | P3 | D1..D2=T, D3=T → R1 | yes | `Member3.enrollingTwiceInSameCourseIsRejectedAndStateUnchanged` |
 | P4 | …, D3=F, D4=T → R2 | yes | `Member2.enrollmentDecisionTable` [R1, R2, R3] |
 | P5 | …, D4=F, D5=T → R3 | yes | `Member2.enrollmentDecisionTable` [R4], `Member3.lastFreeSeatIsGivenToStudent` |
@@ -126,9 +140,10 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | Member | Test method | Technique | Rule(s) |
 |---|---|---|---|
 | 1 | `validStudentIdsAreAccepted` | parameterized, boundary | V1 |
-| 1 | `invalidStudentIdsAreRejected` | parameterized, boundary, invalid | V1 |
-| 1 | `courseCodeFormat` | parameterized, equivalence classes | V2 |
-| 1 | `creatingStudentWithInvalidIdThrows` | exception | V1 |
+| 1 | `invalidStudentIdsAreRejected` | parameterized, boundary (incl. ASCII `'/'`, `':'`), invalid | V1 |
+| 1 | `courseCodeFormat` | parameterized, equivalence classes, boundary | V2 |
+| 1 | `enrollWithMalformedStudentIdThrowsAndChangesNoState` | basis path P1, exception, state check | V1, V3 |
+| 1 | `enrollWithMalformedCourseCodeThrowsAndChangesNoState` | basis path P2, exception, state check | V2, V3 |
 | 2 | `enrollmentDecisionTable` | decision table | E1–E3, C2, L1, L2 |
 | 2 | `courseLimitBoundary` | boundary | E3 |
 | 2 | `multiplePrerequisitesRequireAllToBeCompleted` | equivalence class | E2 |
