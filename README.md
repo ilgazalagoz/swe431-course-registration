@@ -45,7 +45,7 @@ docs/
 ## Group members
 | # | Name              | Area |
 |---|-------------------|------|
-| 1 |                   | Student ID and course code validation |
+| 1 | Ilgaz Alagöz      | Student ID and course code validation |
 | 2 | Ecrin Erez        | Enrollment eligibility and prerequisites |
 | 3 | Mehmet Ali Öztürk | Course capacity and duplicate enrollment |
 | 4 | Ecem Ayşe Çinar   | Course withdrawal |
