@@ -75,6 +75,14 @@
 | Student not enrolled / not waitlisted | throws `NotEnrolledException` | State unchanged (`enrolledCount = 0`) — W3 |
 | Enrolled student withdraws with waitlisted students | `Optional.of(firstEligible)` | FIFO promotion; inactive waitlist head skipped & keeps place — W1, L3 |
 
+### Member 5 – Waitlist and promotion (capacity = 1, waitlist capacity = 3)
+| Scenario / State | Expected result | Expected state / Rule |
+|---|---|---|
+| Enrolled student withdraws, 2 eligible students waiting | `Optional.of(first in line)` | First is enrolled; second stays on the waitlist — L3 |
+| Enrolled student withdraws, first in line is inactive | `Optional.of(second in line)` | Inactive student is skipped and keeps their place — L3, E1 |
+| New request when 3 students are waiting (waitlist boundary) | `REJECTED_WAITLIST_FULL` | Waitlist size stays 3; new student is not added to the course — L2 |
+| Enrolled student withdraws, 0 students waiting (waitlist boundary) | `Optional.empty()` | Withdrawn student is no longer enrolled; `availableSeats = 1` — W1 |
+
 
 ## 3. Enrollment decision table
 
@@ -130,12 +138,41 @@ the rule really tests the condition that decides the outcome.
 | P4 | …, D3=F, D4=T → R2 | yes | `Member2.enrollmentDecisionTable` [R1, R2, R3] |
 | P5 | …, D4=F, D5=T → R3 | yes | `Member2.enrollmentDecisionTable` [R4], `Member3.lastFreeSeatIsGivenToStudent` |
 | P6 | …, D5=F, D6=T → R4 | yes | `Member2.enrollmentDecisionTable` [R5], `Member3.studentIsWaitlistedWhenCourseIsExactlyFull` |
-| P7 | …, D6=F → R5 | yes | `Member2.enrollmentDecisionTable` [R6] |
+| P7 | …, D6=F → R5 | yes | `Member2.enrollmentDecisionTable` [R6], `Member5.requestWhenWaitlistIsFullIsRejected` |
 
 Note: the lookups in node (3) can also throw `EntityNotFoundException` (well-formed but unknown ID).
 This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll()` itself.
 
-## 5. Test inventory
+## 5. Control-flow graph – `RegistrationService.promoteFromWaitlist()`
+
+```
+            (1) start
+             |
+        [D1] course full? ------------- T --> (R1) return empty
+             | F
+   +--> [D2] another waitlisted student? -- F --> (R2) return empty
+   |         | T
+   +-- F [D3] student eligible?
+             | T
+            (R3) remove from waitlist, add to enrolled, return the student
+             |
+           (exit)  <- all R nodes lead here
+```
+
+**Cyclomatic complexity:** V(G) = number of decisions + 1 = 3 + 1 = **4** → 4 independent basis paths.
+Check: V(G) = E − N + 2 = 9 − 7 + 2 = **4** (nodes D1, D2, D3, R1, R2, R3, exit).
+
+| Path | Route | Feasible? | Test |
+|------|-------|-----------|------|
+| B1 | D1=T → R1 | only by a direct call | `Member5.noPromotionWhenCourseIsStillFull` |
+| B2 | D1=F, D2=F → R2 | yes (empty waitlist) | `Member5.withdrawalWithEmptyWaitlistLeavesSeatFree` |
+| B3 | D1=F, D2=T, D3=T → R3 | yes | `Member5.firstWaitlistedStudentIsPromotedAfterWithdrawal` |
+| B4 | D1=F, D2=T, D3=F, D2=F → R2 | yes | `Member5.nobodyIsPromotedWhenNoWaitlistedStudentIsEligible` |
+
+Note: B1 cannot happen through `withdraw()`, which removes an enrolled student (freeing a seat) before
+it calls this method. The method is package-private, so the test in the same package calls it directly.
+
+## 6. Test inventory
 
 | Member | Test method | Technique | Rule(s) |
 |---|---|---|---|
@@ -162,3 +199,7 @@ This edge is inside `getStudent`/`getCourse`, so it is not a decision of `enroll
 | 4 | `ineligibleWaitlistHeadIsSkippedAndKeepsItsPlace` | boundary (inactive waitlist head), state check | W1, L3, E1 |
 | 5 | `firstWaitlistedStudentIsPromotedAfterWithdrawal` | state check | L3 |
 | 5 | `ineligibleWaitlistedStudentIsSkipped` | state check | L3, E1 |
+| 5 | `requestWhenWaitlistIsFullIsRejected` | boundary (waitlist size = 3), state check | L2 |
+| 5 | `withdrawalWithEmptyWaitlistLeavesSeatFree` | boundary (waitlist size = 0), basis path B2, state check | W1 |
+| 5 | `noPromotionWhenCourseIsStillFull` | basis path B1, state check | C2, L3 |
+| 5 | `nobodyIsPromotedWhenNoWaitlistedStudentIsEligible` | basis path B4, state check | L3, E1 |
